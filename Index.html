@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>CalcMT Simples — Potência, Corrente e Tensão</title>
+
+  <!-- Meta tags para experiência de App Nativo (Android & iOS) -->
+  <meta name="theme-color" content="#090d16" />
+  <meta name="background-color" content="#090d16" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CalcMT" />
+  <meta name="application-name" content="CalcMT" />
+  <meta name="description" content="Calculadora rápida de Potência, Corrente e Tensão para Média e Baixa Tensão." />
+
+  <!-- Ícone SVG embutido (Raio dourado/ciano em fundo azul-marinho) -->
+  <link id="faviconLink" rel="icon" type="image/svg+xml" href="" />
+  <link id="appleTouchIcon" rel="apple-touch-icon" href="" />
+  <link id="manifestLink" rel="manifest" href="" />
+
+  <!-- Configuração inicial imediata de Ícone e Manifest PWA (Data URI / Blob) -->
+  <script>
+    (function setupPWAMeta() {
+      const iconSvg = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+          <defs>
+            <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#0f172a"/>
+              <stop offset="100%" stop-color="#060911"/>
+            </linearGradient>
+            <linearGradient id="bolt" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fbbf24"/>
+              <stop offset="55%" stop-color="#f59e0b"/>
+              <stop offset="100%" stop-color="#06b6d4"/>
+            </linearGradient>
+          </defs>
+          <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+          <rect x="20" y="20" width="472" height="472" rx="96" fill="none" stroke="rgba(245,158,11,0.3)" stroke-width="8"/>
+          <path d="M292 78L130 286h118l-28 148 162-208H264l28-148z" fill="url(#bolt)" stroke="#fef3c7" stroke-width="10" stroke-linejoin="round"/>
+        </svg>
+      `.trim();
+
+      const iconDataUri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+      document.getElementById('faviconLink').href = iconDataUri;
+      document.getElementById('appleTouchIcon').href = iconDataUri;
+
+      const manifest = {
+        name: 'CalcMT Simples',
+        short_name: 'CalcMT',
+        description: 'Calculadora rápida de Potência, Corrente e Tensão (MT e BT)',
+        start_url: window.location.href.split('#')[0],
+        display: 'standalone',
+        orientation: 'portrait',
+        theme_color: '#090d16',
+        background_color: '#090d16',
+        lang: 'pt-BR',
+        icons: [
+          {
+            src: iconDataUri,
+            sizes: '192x192 512x512',
+            type: 'image/svg+xml',
+            purpose: 'any maskable'
+          }
+        ]
+      };
+
+      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+      document.getElementById('manifestLink').href = URL.createObjectURL(manifestBlob);
+    })();
+  </script>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body {
+      background-color: #090d16;
+      color: #f8fafc;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: contain;
+    }
+    body {
+      background-image: radial-gradient(circle at 50% 0%, rgba(245, 158, 11, 0.09), transparent 45%);
+      min-height: 100vh;
+      min-height: 100dvh;
+      /* Safe Areas para iPhone com notch/barra de gestos */
+      padding-top: max(1rem, env(safe-area-inset-top));
+      padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+      padding-left: max(0.75rem, env(safe-area-inset-left));
+      padding-right: max(0.75rem, env(safe-area-inset-right));
+    }
+    .mode-btn.active {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.24), rgba(217, 119, 6, 0.12));
+      border-color: #f59e0b;
+      color: #fbbf24;
+      box-shadow: 0 0 20px rgba(245, 158, 11, 0.18);
+    }
+    .sys-btn.active {
+      background-color: #0ea5e9;
+      color: #082f49;
+      border-color: #38bdf8;
+      font-weight: 700;
+    }
+    .chip-btn.active {
+      background-color: rgba(14, 165, 233, 0.22);
+      border-color: #38bdf8;
+      color: #7dd3fc;
+      font-weight: 700;
+    }
+    .fp-chip.active {
+      background-color: rgba(245, 158, 11, 0.22);
+      border-color: #f59e0b;
+      color: #fbbf24;
+      font-weight: 700;
+    }
+    .mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 0.25;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-amber-500/30 selection:text-amber-200">
+
+  <div class="max-w-xl mx-auto space-y-4 sm:space-y-5">
+
+    <!-- Cabeçalho Compacto de App -->
+    <header class="flex items-center justify-between gap-2 px-0.5">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-10 h-10 shrink-0 rounded-2xl bg-gradient-to-br from-amber-500/20 to-cyan-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 shadow-lg shadow-amber-500/10">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+          </svg>
+        </div>
+        <div class="truncate">
+          <h1 class="text-lg font-extrabold tracking-tight text-white leading-none">
+            CalcMT <span class="text-amber-400 font-semibold text-xs">Simples</span>
+          </h1>
+          <p class="text-[11px] text-slate-400 mt-0.5 truncate">Média & Baixa Tensão</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- Botão Discreto: Instalar App (oculto se já estiver em modo standalone) -->
+        <button id="btnInstall" type="button"
+          class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold transition cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>
+          </svg>
+          <span>Instalar</span>
+        </button>
+
+        <!-- Seletor Rápido: Trifásico / Monofásico -->
+        <div class="flex bg-slate-900 border border-slate-800 rounded-xl p-1 gap-1">
+          <button id="btnSys3" type="button" class="sys-btn active px-2.5 py-1.5 rounded-lg text-xs border border-transparent transition cursor-pointer">
+            3Ø
+          </button>
+          <button id="btnSys1" type="button" class="sys-btn px-2.5 py-1.5 rounded-lg text-xs text-slate-400 border border-transparent hover:text-white transition cursor-pointer">
+            1Ø
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 3 Botões Grandes: O que você quer descobrir? -->
+    <section aria-label="Escolha o que calcular" class="grid grid-cols-3 gap-2">
+      <button type="button" data-mode="P" class="mode-btn active flex flex-col items-center justify-center py-3 px-2 rounded-2xl border border-slate-800 bg-slate-900/85 text-slate-300 active:scale-[0.98] transition cursor-pointer">
+        <span class="text-base mb-0.5">⚡</span>
+        <span class="text-xs sm:text-sm font-bold tracking-wide">POTÊNCIA</span>
+        <span class="text-[10px] text-slate-400 mt-0.5">V e I → S/P/Q</span>
+      </button>
+
+      <button type="button" data-mode="I" class="mode-btn flex flex-col items-center justify-center py-3 px-2 rounded-2xl border border-slate-800 bg-slate-900/85 text-slate-300 active:scale-[0.98] transition cursor-pointer">
+        <span class="text-base mb-0.5">🔌</span>
+        <span class="text-xs sm:text-sm font-bold tracking-wide">CORRENTE</span>
+        <span class="text-[10px] text-slate-400 mt-0.5">P e V → A</span>
+      </button>
+
+      <button type="button" data-mode="V" class="mode-btn flex flex-col items-center justify-center py-3 px-2 rounded-2xl border border-slate-800 bg-slate-900/85 text-slate-300 active:scale-[0.98] transition cursor-pointer">
+        <span class="text-base mb-0.5">📏</span>
+        <span class="text-xs sm:text-sm font-bold tracking-wide">TENSÃO</span>
+        <span class="text-[10px] text-slate-400 mt-0.5">P e I → kV/V</span>
+      </button>
+    </section>
+
+    <!-- Card Principal de Resultado -->
+    <section class="bg-gradient-to-br from-[#131c2e] to-[#0d1424] border border-amber-500/40 rounded-3xl p-4 sm:p-5 shadow-2xl space-y-3.5">
+      <div class="text-center">
+        <p id="resLabel" class="text-[11px] font-bold uppercase tracking-widest text-amber-400 mb-0.5">Potência Aparente (S)</p>
+        <div class="flex items-baseline justify-center gap-2 flex-wrap">
+          <span id="resMainValue" class="text-5xl sm:text-6xl font-extrabold mono-num text-white tracking-tight">0,00</span>
+          <span id="resMainUnit" class="text-2xl sm:text-3xl font-bold text-amber-400">kVA</span>
+        </div>
+      </div>
+
+      <!-- Conversões automáticas (kVA / kW / kVAr) -->
+      <div id="subResultsGrid" class="grid grid-cols-2 gap-2 pt-2.5 border-t border-slate-800/80">
+        <div class="bg-slate-950/60 border border-slate-800 rounded-2xl py-2.5 px-3 text-center">
+          <p class="text-[11px] text-cyan-400 font-semibold">Ativa (P)</p>
+          <p class="text-lg sm:text-xl font-bold mono-num text-white mt-0.5"><span id="resSubP">0,00</span> <span class="text-xs text-cyan-300">kW</span></p>
+        </div>
+        <div class="bg-slate-950/60 border border-slate-800 rounded-2xl py-2.5 px-3 text-center">
+          <p class="text-[11px] text-purple-400 font-semibold">Reativa (Q)</p>
+          <p class="text-lg sm:text-xl font-bold mono-num text-white mt-0.5"><span id="resSubQ">0,00</span> <span class="text-xs text-purple-300">kVAr</span></p>
+        </div>
+      </div>
+
+      <!-- Equivalência alternativa (quando em Corrente ou Tensão) -->
+      <div id="altResultBar" class="hidden text-center pt-2 border-t border-slate-800/80">
+        <p class="text-xs text-slate-300 font-mono" id="altResultText"></p>
+      </div>
+
+      <!-- Fórmula exata substituída -->
+      <div class="bg-slate-950/80 border border-slate-800/80 rounded-xl px-3 py-2 text-center">
+        <p id="formulaDisplay" class="text-[11px] sm:text-xs font-mono text-slate-300 break-words">
+          S = √3 × V × I
+        </p>
+      </div>
+    </section>
+
+    <!-- Campos de Entrada -->
+    <section class="bg-[#111827]/95 border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-xl space-y-4">
+
+      <!-- TENSÃO -->
+      <div id="groupVoltage" class="space-y-2">
+        <div class="flex items-center justify-between">
+          <label for="inputVoltage" class="text-xs font-bold uppercase tracking-wider text-cyan-400">Tensão de Linha (V)</label>
+          <span class="text-[10px] text-slate-500">Padrões Brasil</span>
+        </div>
+        <div class="flex gap-2">
+          <input id="inputVoltage" type="number" inputmode="decimal" step="any" min="0" value="13.8" placeholder="Ex: 13.8"
+            class="flex-1 min-w-0 bg-slate-950 border border-slate-700 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20 rounded-2xl px-4 py-3 text-xl sm:text-2xl font-mono font-bold text-white outline-none transition" />
+          <select id="unitVoltage"
+            class="w-24 bg-slate-900 border border-slate-700 focus:border-cyan-400 rounded-2xl px-3 py-3 text-base font-mono font-bold text-cyan-300 outline-none cursor-pointer">
+            <option value="kV" selected>kV</option>
+            <option value="V">V</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+          <button type="button" data-v="13.8" data-u="kV" class="chip-btn active py-2 rounded-xl border border-slate-800 bg-slate-900 text-xs font-mono text-slate-300 active:scale-95 transition cursor-pointer">13,8 kV</button>
+          <button type="button" data-v="23.1" data-u="kV" class="chip-btn py-2 rounded-xl border border-slate-800 bg-slate-900 text-xs font-mono text-slate-300 active:scale-95 transition cursor-pointer">23,1 kV</button>
+          <button type="button" data-v="34.5" data-u="kV" class="chip-btn py-2 rounded-xl border border-slate-800 bg-slate-900 text-xs font-mono text-slate-300 active:scale-95 transition cursor-pointer">34,5 kV</button>
+          <button type="button" data-v="11.9" data-u="kV" class="chip-btn py-2 rounded-xl border border-slate-800 bg-slate-900 text-xs font-mono text-slate-300 active:scale-95 transition cursor-pointer">11,9 kV</button>
+          <button type="button" data-v="380" data-u="V" class="chip-btn py-2 rounded-xl border border-slate-800 bg-slate-900 text-xs font-mono text-slate-300 active:scale-95 transition cursor-pointer">380 V</button>
+          <button type="button" data-v="220" data-u="V" class="chip-btn py-2 rounded-xl border border-slate-800 bg-slate-900 text-xs font-mono text-slate-300 active:scale-95 transition cursor-pointer">220 V</button>
+        </div>
+      </div>
+
+      <!-- CORRENTE -->
+      <div id="groupCurrent" class="space-y-1.5">
+        <label for="inputCurrent" class="block text-xs font-bold uppercase tracking-wider text-emerald-400">Corrente (I)</label>
+        <div class="flex gap-2">
+          <input id="inputCurrent" type="number" inputmode="decimal" step="any" min="0" value="20" placeholder="Ex: 20"
+            class="flex-1 min-w-0 bg-slate-950 border border-slate-700 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20 rounded-2xl px-4 py-3 text-xl sm:text-2xl font-mono font-bold text-white outline-none transition" />
+          <select id="unitCurrent"
+            class="w-24 bg-slate-900 border border-slate-700 focus:border-emerald-400 rounded-2xl px-3 py-3 text-base font-mono font-bold text-emerald-300 outline-none cursor-pointer">
+            <option value="A" selected>A</option>
+            <option value="kA">kA</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- POTÊNCIA -->
+      <div id="groupPower" class="hidden space-y-1.5">
+        <label for="inputPower" class="block text-xs font-bold uppercase tracking-wider text-amber-400">Potência</label>
+        <div class="flex gap-2">
+          <input id="inputPower" type="number" inputmode="decimal" step="any" min="0" value="500" placeholder="Ex: 500"
+            class="flex-1 min-w-0 bg-slate-950 border border-slate-700 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20 rounded-2xl px-4 py-3 text-xl sm:text-2xl font-mono font-bold text-white outline-none transition" />
+          <select id="unitPower"
+            class="w-28 bg-slate-900 border border-slate-700 focus:border-amber-400 rounded-2xl px-3 py-3 text-base font-mono font-bold text-amber-300 outline-none cursor-pointer">
+            <option value="kVA" selected>kVA</option>
+            <option value="kW">kW</option>
+            <option value="MVA">MVA</option>
+            <option value="MW">MW</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- FATOR DE POTÊNCIA (FP) COM ATALHOS -->
+      <div class="pt-3 border-t border-slate-800/80 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <label for="inputPF" class="text-xs font-semibold text-slate-200">Fator de Potência (FP)</label>
+            <p id="pfHint" class="text-[10px] text-slate-500">Converte automaticamente kVA ↔ kW / kVAr</p>
+          </div>
+          <input id="inputPF" type="number" inputmode="decimal" step="0.01" min="0.1" max="1" value="0.92"
+            class="w-20 bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-xl px-2.5 py-1.5 text-center font-mono text-sm font-bold text-amber-300 outline-none transition" />
+        </div>
+        <div class="grid grid-cols-4 gap-1.5">
+          <button type="button" data-fp="0.85" class="fp-chip py-1.5 rounded-xl border border-slate-800 bg-slate-900 text-xs font-mono text-slate-300 active:scale-95 transition cursor-pointer">0,85</button>
+          <button type="button" data-fp="0.92" class="fp-chip active py-1.5 rounded-xl border border-slate-800 bg-slate-900 text-xs font-mono text-slate-300 active:scale-95 transition cursor-pointer">0,92</button>
+          <button type="button" data-fp="0.95" class="fp-chip py-1.5 rounded-xl border border-slate-800 bg-slate-900 text-xs font-mono text-slate-300 active:scale-95 transition cursor-pointer">0,95</button>
+          <button type="button" data-fp="1.00" class="fp-chip py-1.5 rounded-xl border border-slate-800 bg-slate-900 text-xs font-mono text-slate-300 active:scale-95 transition cursor-pointer">1,00</button>
+        </div>
+      </div>
+
+      <!-- Botões de Ação -->
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button id="btnClear" type="button"
+          class="py-3 px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-[0.98] border border-slate-700 text-slate-200 text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+          </svg>
+          <span>Limpar</span>
+        </button>
+
+        <button id="btnCopy" type="button"
+          class="py-3 px-4 rounded-2xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-slate-950 text-sm font-extrabold transition flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+          </svg>
+          <span>Copiar</span>
+        </button>
+      </div>
+    </section>
+
+    <footer class="text-center text-[11px] text-slate-500">
+      Dados salvos automaticamente • Trifásico usa √3 (≈ 1,7321)
+    </footer>
+  </div>
+
+  <!-- Modal de Instrução de Instalação para iOS (Safari) -->
+  <div id="iosInstallModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+    <div class="bg-[#111827] border border-slate-700 rounded-3xl p-5 max-w-sm w-full space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-white">Instalar CalcMT no iPhone</h2>
+        <button id="closeIosModal" type="button" class="text-slate-400 hover:text-white p-1 cursor-pointer">✕</button>
+      </div>
+      <ol class="space-y-2.5 text-sm text-slate-300">
+        <li class="flex items-start gap-2.5">
+          <span class="w-6 h-6 shrink-0 rounded-full bg-amber-500/20 text-amber-400 text-xs font-bold flex items-center justify-center">1</span>
+          <span>Toque no ícone de <strong class="text-white">Compartilhar</strong> (quadrado com seta para cima) na barra do Safari.</span>
+        </li>
+        <li class="flex items-start gap-2.5">
+          <span class="w-6 h-6 shrink-0 rounded-full bg-amber-500/20 text-amber-400 text-xs font-bold flex items-center justify-center">2</span>
+          <span>Role para baixo e toque em <strong class="text-white">Adicionar à Tela de Início</strong>.</span>
+        </li>
+        <li class="flex items-start gap-2.5">
+          <span class="w-6 h-6 shrink-0 rounded-full bg-amber-500/20 text-amber-400 text-xs font-bold flex items-center justify-center">3</span>
+          <span>Toque em <strong class="text-amber-400">Adicionar</strong>. Pronto, ele abrirá como app!</span>
+        </li>
+      </ol>
+      <button id="okIosModal" type="button" class="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm cursor-pointer">
+        Entendi
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast de Notificação -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden bg-emerald-500 text-slate-950 font-bold text-xs sm:text-sm px-4 py-2.5 rounded-full shadow-2xl whitespace-nowrap">
+    ✅ Resultado copiado!
+  </div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'calcmt_simples_v2';
+      const state = {
+        mode: 'P',   // 'P' = Potência, 'I' = Corrente, 'V' = Tensão
+        system: 3,   // 3 = Trifásico, 1 = Monofásico
+      };
+
+      const el = (id) => document.getElementById(id);
+      const fmt = (n, dec = 2) => {
+        if (!isFinite(n)) return '0,00';
+        return n.toLocaleString('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+      };
+
+      function showToast(msg) {
+        const t = el('toast');
+        t.textContent = msg;
+        t.classList.remove('hidden');
+        clearTimeout(t._timer);
+        t._timer = setTimeout(() => t.classList.add('hidden'), 2000);
+      }
+
+      // Salvar estado no localStorage
+      function saveState() {
+        try {
+          const data = {
+            mode: state.mode,
+            system: state.system,
+            voltage: el('inputVoltage').value,
+            unitVoltage: el('unitVoltage').value,
+            current: el('inputCurrent').value,
+            unitCurrent: el('unitCurrent').value,
+            power: el('inputPower').value,
+            unitPower: el('unitPower').value,
+            pf: el('inputPF').value,
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        } catch (e) {
+          // Ignora erro caso armazenamento esteja bloqueado
+        }
+      }
+
+      // Carregar estado do localStorage
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const data = JSON.parse(raw);
+          if (data.mode) state.mode = data.mode;
+          if (data.system === 1 || data.system === 3) state.system = data.system;
+          if (data.voltage !== undefined) el('inputVoltage').value = data.voltage;
+          if (data.unitVoltage) el('unitVoltage').value = data.unitVoltage;
+          if (data.current !== undefined) el('inputCurrent').value = data.current;
+          if (data.unitCurrent) el('unitCurrent').value = data.unitCurrent;
+          if (data.power !== undefined) el('inputPower').value = data.power;
+          if (data.unitPower) el('unitPower').value = data.unitPower;
+          if (data.pf !== undefined) el('inputPF').value = data.pf;
+        } catch (e) {
+          // Ignora erro de parse
+        }
+      }
+
+      function syncVoltageChips() {
+        const v = el('inputVoltage').value.trim();
+        const u = el('unitVoltage').value;
+        document.querySelectorAll('.chip-btn').forEach(btn => {
+          const match = (parseFloat(btn.dataset.v) === parseFloat(v)) && (btn.dataset.u === u);
+          btn.classList.toggle('active', match);
+        });
+      }
+
+      function syncPFChips() {
+        const fp = parseFloat(el('inputPF').value);
+        document.querySelectorAll('.fp-chip').forEach(btn => {
+          const match = !isNaN(fp) && Math.abs(parseFloat(btn.dataset.fp) - fp) < 0.001;
+          btn.classList.toggle('active', match);
+        });
+      }
+
+      // Alternar modo (O que descobrir)
+      function setMode(mode, shouldSave = true) {
+        state.mode = mode;
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.mode === mode);
+        });
+
+        el('groupVoltage').classList.toggle('hidden', mode === 'V');
+        el('groupCurrent').classList.toggle('hidden', mode === 'I');
+        el('groupPower').classList.toggle('hidden', mode === 'P');
+
+        el('subResultsGrid').classList.toggle('hidden', mode !== 'P');
+        el('altResultBar').classList.toggle('hidden', mode === 'P');
+
+        calculate();
+        if (shouldSave) saveState();
+      }
+
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => setMode(btn.dataset.mode));
+      });
+
+      // Alternar Trifásico / Monofásico
+      function setSystem(sys, shouldSave = true) {
+        state.system = sys;
+        el('btnSys3').classList.toggle('active', sys === 3);
+        el('btnSys1').classList.toggle('active', sys === 1);
+        calculate();
+        if (shouldSave) saveState();
+      }
+      el('btnSys3').addEventListener('click', () => setSystem(3));
+      el('btnSys1').addEventListener('click', () => setSystem(1));
+
+      // Chips de tensão
+      document.querySelectorAll('.chip-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          el('inputVoltage').value = btn.dataset.v;
+          el('unitVoltage').value = btn.dataset.u;
+          syncVoltageChips();
+          calculate();
+          saveState();
+        });
+      });
+
+      // Chips de FP
+      document.querySelectorAll('.fp-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          el('inputPF').value = btn.dataset.fp;
+          syncPFChips();
+          calculate();
+          saveState();
+        });
+      });
+
+      // Cálculo principal
+      function calculate() {
+        const factor = state.system === 3 ? Math.sqrt(3) : 1;
+        const factorStr = state.system === 3 ? '√3' : '1';
+
+        let pf = parseFloat(el('inputPF').value);
+        if (isNaN(pf) || pf <= 0) pf = 0.92;
+        if (pf > 1) pf = 1;
+        const sinPhi = Math.sqrt(Math.max(0, 1 - pf * pf));
+
+        const vRaw = parseFloat(el('inputVoltage').value) || 0;
+        const vUnit = el('unitVoltage').value;
+        const V = vUnit === 'kV' ? vRaw * 1000 : vRaw;
+
+        const iRaw = parseFloat(el('inputCurrent').value) || 0;
+        const iUnit = el('unitCurrent').value;
+        const I = iUnit === 'kA' ? iRaw * 1000 : iRaw;
+
+        const pRaw = parseFloat(el('inputPower').value) || 0;
+        const pUnit = el('unitPower').value;
+        const usingActive = (pUnit === 'kW' || pUnit === 'MW');
+
+        if (state.mode !== 'P' && usingActive) {
+          el('pfHint').textContent = 'Ativo! Calculando com base em ' + pUnit;
+          el('pfHint').className = 'text-[10px] text-amber-400 font-semibold';
+        } else {
+          el('pfHint').textContent = 'Converte automaticamente kVA ↔ kW / kVAr';
+          el('pfHint').className = 'text-[10px] text-slate-500';
+        }
+
+        if (state.mode === 'P') {
+          const S_VA = factor * V * I;
+          const S_kVA = S_VA / 1000;
+          const P_kW = S_kVA * pf;
+          const Q_kVAr = S_kVA * sinPhi;
+
+          el('resLabel').textContent = 'Potência Aparente (S)';
+          if (S_kVA >= 1000) {
+            el('resMainValue').textContent = fmt(S_kVA / 1000, 3);
+            el('resMainUnit').textContent = 'MVA';
+          } else {
+            el('resMainValue').textContent = fmt(S_kVA, 2);
+            el('resMainUnit').textContent = 'kVA';
+          }
+
+          el('resSubP').textContent = fmt(P_kW, 2);
+          el('resSubQ').textContent = fmt(Q_kVAr, 2);
+          el('formulaDisplay').textContent = `S = ${factorStr} × ${fmt(vRaw, vUnit === 'kV' ? 1 : 0)} ${vUnit} × ${fmt(iRaw, 2)} ${iUnit} = ${fmt(S_kVA, 2)} kVA`;
+
+        } else if (state.mode === 'I') {
+          let S_VA = 0;
+          if (pUnit === 'kVA') S_VA = pRaw * 1e3;
+          else if (pUnit === 'MVA') S_VA = pRaw * 1e6;
+          else if (pUnit === 'kW') S_VA = (pRaw * 1e3) / pf;
+          else if (pUnit === 'MW') S_VA = (pRaw * 1e6) / pf;
+
+          const I_res = V > 0 ? S_VA / (factor * V) : 0;
+
+          el('resLabel').textContent = 'Corrente Calculada (I)';
+          if (I_res >= 1000) {
+            el('resMainValue').textContent = fmt(I_res / 1000, 3);
+            el('resMainUnit').textContent = 'kA';
+            el('altResultText').textContent = `≈ ${fmt(I_res, 1)} A`;
+          } else {
+            el('resMainValue').textContent = fmt(I_res, 2);
+            el('resMainUnit').textContent = 'A';
+            el('altResultText').textContent = `Equivalente a ${fmt(I_res / 1000, 4)} kA`;
+          }
+
+          const fpFormula = usingActive ? ` × ${fmt(pf, 2)}` : '';
+          el('formulaDisplay').textContent = `I = ${fmt(pRaw, 2)} ${pUnit} / (${factorStr} × ${fmt(vRaw, vUnit === 'kV' ? 1 : 0)} ${vUnit}${fpFormula}) = ${fmt(I_res, 2)} A`;
+
+        } else {
+          let S_VA = 0;
+          if (pUnit === 'kVA') S_VA = pRaw * 1e3;
+          else if (pUnit === 'MVA') S_VA = pRaw * 1e6;
+          else if (pUnit === 'kW') S_VA = (pRaw * 1e3) / pf;
+          else if (pUnit === 'MW') S_VA = (pRaw * 1e6) / pf;
+
+          const V_res = I > 0 ? S_VA / (factor * I) : 0;
+
+          el('resLabel').textContent = 'Tensão de Linha (V)';
+          if (V_res >= 1000) {
+            el('resMainValue').textContent = fmt(V_res / 1000, 2);
+            el('resMainUnit').textContent = 'kV';
+            el('altResultText').textContent = `≈ ${fmt(V_res, 0)} V`;
+          } else {
+            el('resMainValue').textContent = fmt(V_res, 1);
+            el('resMainUnit').textContent = 'V';
+            el('altResultText').textContent = `Equivalente a ${fmt(V_res / 1000, 3)} kV`;
+          }
+
+          const fpFormula = usingActive ? ` × ${fmt(pf, 2)}` : '';
+          el('formulaDisplay').textContent = `V = ${fmt(pRaw, 2)} ${pUnit} / (${factorStr} × ${fmt(iRaw, 2)} ${iUnit}${fpFormula}) = ${fmt(V_res / 1000, 2)} kV`;
+        }
+      }
+
+      // Listeners em tempo real + salvamento automático
+      ['inputVoltage', 'unitVoltage', 'inputCurrent', 'unitCurrent', 'inputPower', 'unitPower', 'inputPF'].forEach(id => {
+        el(id).addEventListener('input', () => {
+          if (id === 'inputVoltage' || id === 'unitVoltage') syncVoltageChips();
+          if (id === 'inputPF') syncPFChips();
+          calculate();
+          saveState();
+        });
+        el(id).addEventListener('change', () => {
+          if (id === 'inputVoltage' || id === 'unitVoltage') syncVoltageChips();
+          if (id === 'inputPF') syncPFChips();
+          calculate();
+          saveState();
+        });
+      });
+
+      // Botão Limpar
+      el('btnClear').addEventListener('click', () => {
+        el('inputVoltage').value = '';
+        el('inputCurrent').value = '';
+        el('inputPower').value = '';
+        syncVoltageChips();
+        calculate();
+        saveState();
+        showToast('🧹 Campos limpos!');
+      });
+
+      // Botão Copiar Resultado
+      el('btnCopy').addEventListener('click', () => {
+        let text = `CalcMT Simples (${state.system === 3 ? 'Trifásico 3Ø' : 'Monofásico 1Ø'})\n`;
+        text += `${el('resLabel').textContent}: ${el('resMainValue').textContent} ${el('resMainUnit').textContent}\n`;
+        if (state.mode === 'P') {
+          text += `Ativa (P): ${el('resSubP').textContent} kW | Reativa (Q): ${el('resSubQ').textContent} kVAr (FP: ${el('inputPF').value})\n`;
+        }
+        text += `Fórmula: ${el('formulaDisplay').textContent}`;
+
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('✅ Resultado copiado!');
+      });
+
+      // ==========================================
+      // LÓGICA DE INSTALAÇÃO PWA (Android & iOS)
+      // ==========================================
+      const btnInstall = el('btnInstall');
+      const iosModal = el('iosInstallModal');
+      let deferredPrompt = null;
+
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      const isIOS = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+
+      if (!isStandalone && isIOS) {
+        btnInstall.classList.remove('hidden');
+        btnInstall.classList.add('flex');
+      }
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        if (!isStandalone) {
+          btnInstall.classList.remove('hidden');
+          btnInstall.classList.add('flex');
+        }
+      });
+
+      btnInstall.addEventListener('click', async () => {
+        if (deferredPrompt) {
+          deferredPrompt.prompt();
+          const { outcome } = await deferredPrompt.userChoice;
+          if (outcome === 'accepted') {
+            btnInstall.classList.add('hidden');
+            btnInstall.classList.remove('flex');
+          }
+          deferredPrompt = null;
+        } else if (isIOS) {
+          iosModal.classList.remove('hidden');
+        }
+      });
+
+      el('closeIosModal').addEventListener('click', () => iosModal.classList.add('hidden'));
+      el('okIosModal').addEventListener('click', () => iosModal.classList.add('hidden'));
+
+      window.addEventListener('appinstalled', () => {
+        btnInstall.classList.add('hidden');
+        btnInstall.classList.remove('flex');
+        showToast('🎉 CalcMT instalado no celular!');
+      });
+
+      // Inicialização com restauração do localStorage
+      loadState();
+      setSystem(state.system, false);
+      setMode(state.mode, false);
+      syncVoltageChips();
+      syncPFChips();
+      calculate();
+    })();
+  </script>
+</body>
+</html>
